@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>新古今和歌集 詠み人別テキスト ダウンロード</title>
+  <style>
+    body { margin: 0; font-family: sans-serif; background: #f6f4ef; color: #23211e; }
+    header { background: #2c2722; color: #f7f4ed; padding: 12px 16px; }
+    .wrap { max-width: 1200px; margin: 0 auto; display: grid; grid-template-columns: 320px 1fr; gap: 12px; padding: 12px; height: calc(100vh - 76px); box-sizing: border-box; }
+    .panel { background: #fff; border: 1px solid #ddd5c7; border-radius: 6px; display: flex; flex-direction: column; overflow: hidden; }
+    .head { padding: 10px; border-bottom: 1px solid #e5dfd4; background: #faf8f4; }
+    #list { list-style: none; margin: 0; padding: 0; overflow-y: auto; flex: 1; }
+    #list button { width: 100%; text-align: left; border: 0; background: none; padding: 8px 10px; border-bottom: 1px solid #f0ebe1; cursor: pointer; display: flex; justify-content: space-between; }
+    #list button.active { background: #e8decb; font-weight: bold; }
+    #preview { margin: 0; padding: 14px; white-space: pre-wrap; overflow-y: auto; flex: 1; line-height: 1.7; }
+    .actions { display: flex; gap: 8px; margin-top: 6px; }
+    a.btn, button.btn { padding: 6px 10px; border-radius: 4px; font-size: 12px; text-decoration: none; cursor: pointer; border: 1px solid #c7bba6; background: #fff; color: #23211e; }
+    a.primary { background: #2d5a43; color: #fff; border-color: #2d5a43; }
+  </style>
+</head>
+<body>
+  <header>
+    <div id="title">新古今和歌集 詠み人別テキスト ダウンロード</div>
+    <div id="summary" style="font-size:12px;color:#d6cfc2;">読み込み中...</div>
+  </header>
+  <div class="wrap">
+    <div class="panel">
+      <div class="head">
+        <input id="q" type="text" placeholder="詠み人名で絞り込み..." style="width:100%;padding:6px 8px;box-sizing:border-box;">
+      </div>
+      <ul id="list"></ul>
+    </div>
+    <div class="panel">
+      <div class="head">
+        <div id="poetTitle" style="font-weight:bold;">プレビュー</div>
+        <div class="actions">
+          <button id="copyBtn" class="btn" type="button">コピー</button>
+          <a id="dlBtn" class="btn primary" href="#" download>テキスト保存 (.txt)</a>
+        </div>
+      </div>
+      <pre id="preview">左の一覧から詠み人を選択してください。</pre>
+    </div>
+  </div>
+  <script>
+    let poets = [], currentText = "";
+    const listEl = document.getElementById("list");
+    const qEl = document.getElementById("q");
+    const previewEl = document.getElementById("preview");
+    const poetTitleEl = document.getElementById("poetTitle");
+    const dlBtn = document.getElementById("dlBtn");
+
+    async function boot() {
+      try {
+        const res = await fetch("./index.json?t=" + Date.now());
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const data = await res.json();
+        poets = data.poets || [];
+        document.getElementById("summary").textContent = `詠み人: ${data.total_poets}名 / 総歌数: ${data.total_poems}首`;
+        render();
+        if (poets[0]) openPoet(poets[0]);
+      } catch (e) {
+        document.getElementById("summary").textContent = "読み込みエラー";
+        previewEl.textContent = "index.json を読み込めませんでした: " + e.message;
+      }
+    }
+
+    function render() {
+      const k = qEl.value.trim().toLowerCase();
+      listEl.innerHTML = "";
+      poets.filter(p => !k || p.name.toLowerCase().includes(k)).forEach(p => {
+        const li = document.createElement("li");
+        const b = document.createElement("button");
+        b.type = "button";
+        b.innerHTML = `<span>${p.name}</span><span>${p.count}首</span>`;
+        b.onclick = () => openPoet(p);
+        li.appendChild(b);
+        listEl.appendChild(li);
+      });
+    }
+
+    async function openPoet(p) {
+      poetTitleEl.textContent = p.name;
+      previewEl.textContent = "読み込み中...";
+      const url = encodeURI(p.file) + "?t=" + Date.now();
+      const res = await fetch(url);
+      currentText = await res.text();
+      previewEl.textContent = currentText;
+      dlBtn.href = encodeURI(p.file);
+      dlBtn.download = p.name + ".txt";
+    }
+
+    qEl.oninput = render;
+    document.getElementById("copyBtn").onclick = async () => {
+      if (currentText) { await navigator.clipboard.writeText(currentText); alert("コピーしました"); }
+    };
+    boot();
+  </script>
+</body>
+</html>
