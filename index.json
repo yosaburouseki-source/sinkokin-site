@@ -1,0 +1,13 @@
+{
+  "total_poets": 1,
+  "total_poems": 0,
+  "index_file": "検索結果/検索結果一覧.txt",
+  "duplicate_file": "",
+  "poets": [
+    {
+      "name": "検索結一覧重複番号",
+      "count": 0,
+      "file": "検索結果/検索結一覧重複番号.txt"
+    }
+  ]
+}
