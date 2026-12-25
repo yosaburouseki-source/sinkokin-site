@@ -35,7 +35,7 @@
   <div class="wrap">
     <div class="panel">
       <div class="head">
-        <input id="q" ... placeholder="詠み人名・本文の文字で検索...">style="width:100%;padding:6px 8px;box-sizing:border-box;">
+        <input id="q" type="text" placeholder="詠み人名で絞り込み..." style="width:100%;padding:6px 8px;box-sizing:border-box;">
       </div>
       <ul id="list"></ul>
     </div>
@@ -52,34 +52,6 @@
   </div>
   <script>
     let poets = [], currentText = "";
-    const textCache = new Map();
-
-async function preloadAllTexts() {
-  await Promise.all(poets.map(async (p) => {
-    if (textCache.has(p.file)) return;
-    try {
-      const res = await fetch(encodeURI(p.file));
-      if (res.ok) textCache.set(p.file, (await res.text()).toLowerCase());
-    } catch (e) {}
-  }));
-  if (qEl.value.trim()) render();
-}
-
-function render() {
-  const k = qEl.value.trim().toLowerCase();
-  const filtered = poets.filter(p => {
-    if (!k) return true;
-    return p.name.toLowerCase().includes(k) || (textCache.get(p.file) || "").includes(k);
-  });
-  listEl.innerHTML = "";
-  for (const p of filtered) {
-    const div = document.createElement("div");
-    div.className = "item" + (current && current.file === p.file ? " active" : "");
-    div.innerHTML = `<span>${p.name}</span><span class="count">${p.count}首</span>`;
-    div.onclick = () => openPoet(p);
-    listEl.appendChild(div);
-  }
-}
     const listEl = document.getElementById("list");
     const qEl = document.getElementById("q");
     const previewEl = document.getElementById("preview");
