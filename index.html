@@ -51,10 +51,10 @@
     </div>
   </div>
   <script>
-    let poets = [], currentText = "";
-const textCache = new Map(); // ファイルパス -> 本文テキスト（小文字）
+    const textCache = new Map();
+const qInput = document.getElementById("q");
+const listEl = document.getElementById("list");
 
-// 全詠み人のテキストを裏側で読み込んで検索可能にする
 async function preloadAllTexts() {
   await Promise.all(poets.map(async (p) => {
     if (textCache.has(p.file)) return;
@@ -63,25 +63,34 @@ async function preloadAllTexts() {
       if (res.ok) {
         textCache.set(p.file, (await res.text()).toLowerCase());
       }
-    } catch (e) {
-      // 読み込み失敗時は名前検索のみで継続
-    }
+    } catch (e) {}
   }));
-  if (qEl.value.trim()) render();
+  if (qInput && qInput.value.trim()) render();
 }
-    const listEl = document.getElementById("list");
-    const qEl = document.getElementById("q");
-    const previewEl = document.getElementById("preview");
-    const poetTitleEl = document.getElementById("poetTitle");
-    const dlBtn = document.getElementById("dlBtn");
 
-    async function boot() {
-      try {
-        const res = await fetch("./index.json?t=" + Date.now());
-        if (!res.ok) throw new Error("HTTP " + res.status);
-        const data = await res.json();
-        poets = data.poets || [];
-        document.getElementById("summary").textContent = `詠み人: ${data.total_poets}名 / 総歌数: ${data.total_poems}首`;
+function render() {
+  const k = (qInput ? qInput.value : "").trim().toLowerCase();
+  const filtered = poets.filter(p => {
+    if (!k) return true;
+    const inName = (p.name || "").toLowerCase().includes(k);
+    const inBody = (textCache.get(p.file) || "").includes(k);
+    return inName || inBody;
+  });
+
+  if (!listEl) return;
+  listEl.innerHTML = "";
+  for (const p of filtered) {
+    const div = document.createElement("div");
+    div.className = "item" + (current && current.file === p.file ? " active" : "");
+    div.innerHTML = `<span>${p.name}</span><span class="count">${p.count}首</span>`;
+    div.onclick = () => openPoet(p);
+    listEl.appendChild(div);
+  }
+}
+
+if (qInput) {
+  qInput.addEventListener("input", render);
+}
         render();
         if (poets[0]) openPoet(poets[0]);
       } catch (e) {
