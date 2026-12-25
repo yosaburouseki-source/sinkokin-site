@@ -35,7 +35,7 @@
   <div class="wrap">
     <div class="panel">
       <div class="head">
-        <input id="q" type="text" placeholder="詠み人名で絞り込み..." style="width:100%;padding:6px 8px;box-sizing:border-box;">
+        <input id="q" type="search" placeholder="詠み人名・本文の文字で検索..." style="width:100%;padding:6px 8px;box-sizing:border-box;">
       </div>
       <ul id="list"></ul>
     </div>
@@ -52,6 +52,23 @@
   </div>
   <script>
     let poets = [], currentText = "";
+const textCache = new Map(); // ファイルパス -> 本文テキスト（小文字）
+
+// 全詠み人のテキストを裏側で読み込んで検索可能にする
+async function preloadAllTexts() {
+  await Promise.all(poets.map(async (p) => {
+    if (textCache.has(p.file)) return;
+    try {
+      const res = await fetch(encodeURI(p.file));
+      if (res.ok) {
+        textCache.set(p.file, (await res.text()).toLowerCase());
+      }
+    } catch (e) {
+      // 読み込み失敗時は名前検索のみで継続
+    }
+  }));
+  if (qEl.value.trim()) render();
+}
     const listEl = document.getElementById("list");
     const qEl = document.getElementById("q");
     const previewEl = document.getElementById("preview");
