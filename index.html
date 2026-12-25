@@ -73,15 +73,21 @@
       border: 1px solid #9ca3af;
       border-radius: 6px;
       font-size: 0.95rem;
-      margin-bottom: 10px;
+      margin-bottom: 8px;
+    }
+    .hit-summary {
+      font-size: 0.88rem;
+      font-weight: 700;
+      color: #1f5138;
+      margin-bottom: 4px;
     }
     .search-status {
-      font-size: 0.8rem;
+      font-size: 0.78rem;
       color: #4b5563;
       margin-bottom: 8px;
     }
     .list {
-      max-height: 70vh;
+      max-height: 68vh;
       overflow-y: auto;
       border-top: 1px solid #e5e7eb;
     }
@@ -120,7 +126,7 @@
       justify-content: space-between;
       gap: 12px;
       flex-wrap: wrap;
-      margin-bottom: 12px;
+      margin-bottom: 10px;
     }
     .viewer-title {
       margin: 0;
@@ -145,6 +151,16 @@
       color: #ffffff;
       font-weight: 600;
     }
+    .song-hit-info {
+      font-size: 0.85rem;
+      color: #1f5138;
+      background: #e6f0ea;
+      border: 1px solid #b7d3c2;
+      border-radius: 6px;
+      padding: 6px 10px;
+      margin-bottom: 10px;
+      display: none;
+    }
     pre {
       margin: 0;
       padding: 14px;
@@ -159,6 +175,26 @@
       max-height: 65vh;
       overflow-y: auto;
     }
+    mark.hl {
+      background: #fef08a;
+      color: #111827;
+      padding: 0 2px;
+      border-radius: 3px;
+      font-weight: 700;
+    }
+    .match-block {
+      background: #fffdf0;
+      border-left: 4px solid #eab308;
+      padding: 6px 10px;
+      margin: 6px 0;
+      border-radius: 4px;
+    }
+    .section-label {
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: #4b5563;
+      margin: 10px 0 4px;
+    }
     @media (max-width: 820px) {
       .layout { grid-template-columns: 1fr; }
       .list { max-height: 260px; }
@@ -169,7 +205,7 @@
   <header>
     <div class="header-row">
       <div class="site-banner">
-        <strong>新古今和歌集 与三郎工房（nagayakobo）現在テスト中</strong> — 大阪・住吉の木造長屋から届ける文学アーカイブ、版画・ミクストメディア絵画、手仕事と歌と語りの小さなサロン。
+        <strong>新古今和歌集 与三郎工房（nagayakobo）</strong> — 大阪・住吉の木造長屋から届ける文学アーカイブ、版画・ミクストメディア絵画、手仕事と歌と語りの小さなサロン。
       </div>
       <div class="header-links">
         <a href="https://note.com/rapid_flax1230" target="_blank" rel="noopener noreferrer">noteマガジン</a>
@@ -182,6 +218,7 @@
   <div class="layout">
     <aside class="sidebar">
       <input id="q" type="search" placeholder="詠み人名・本文の文字で検索...">
+      <div id="hitSummary" class="hit-summary">ヒット：0名</div>
       <div id="searchStatus" class="search-status">本文インデックス準備中...</div>
       <div id="list" class="list"></div>
     </aside>
@@ -194,6 +231,7 @@
           <button id="saveBtn" class="primary" type="button">テキスト保存 (.txt)</button>
         </div>
       </div>
+      <div id="songHitInfo" class="song-hit-info"></div>
       <pre id="content">左の一覧から詠み人を選ぶと、ここにテキストが表示されます。</pre>
     </main>
   </div>
@@ -206,9 +244,11 @@
 
     const metaEl = document.getElementById("meta");
     const qEl = document.getElementById("q");
+    const hitSummaryEl = document.getElementById("hitSummary");
     const statusEl = document.getElementById("searchStatus");
     const listEl = document.getElementById("list");
     const titleEl = document.getElementById("poetTitle");
+    const songHitInfoEl = document.getElementById("songHitInfo");
     const contentEl = document.getElementById("content");
     const copyBtn = document.getElementById("copyBtn");
     const saveBtn = document.getElementById("saveBtn");
@@ -220,6 +260,26 @@
         .join("/");
     }
 
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function escapeRegExp(str) {
+      return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    }
+
+    function highlightText(rawText, keyword) {
+      const safe = escapeHtml(rawText);
+      if (!keyword) return safe;
+      const re = new RegExp(escapeRegExp(keyword), "gi");
+      return safe.replace(re, match => `<mark class="hl">${match}</mark>`);
+    }
+
     async function fetchTextSafe(filePath) {
       const url = toFetchUrl(filePath);
       const res = await fetch(url);
@@ -227,6 +287,61 @@
         throw new Error(`HTTP ${res.status}: ${filePath}`);
       }
       return await res.text();
+    }
+
+    function renderPoetContent() {
+      const keyword = qEl.value.trim();
+      if (!currentText) {
+        songHitInfoEl.style.display = "none";
+        return;
+      }
+
+      if (!keyword) {
+        songHitInfoEl.style.display = "none";
+        contentEl.textContent = currentText;
+        return;
+      }
+
+      const lowerKw = keyword.toLowerCase();
+      // 歌番号のブロックごとに分割して、該当歌を先頭に並べる
+      const blocks = currentText.split(/\n(?=歌番号\s*[:：])/);
+      if (blocks.length <= 1) {
+        songHitInfoEl.style.display = "none";
+        contentEl.innerHTML = highlightText(currentText, keyword);
+        return;
+      }
+
+      const headerBlock = blocks[0];
+      const songBlocks = blocks.slice(1);
+      const matched = [];
+      const others = [];
+
+      for (const b of songBlocks) {
+        if (b.toLowerCase().includes(lowerKw)) {
+          matched.push(b);
+        } else {
+          others.push(b);
+        }
+      }
+
+      if (matched.length > 0) {
+        songHitInfoEl.style.display = "block";
+        songHitInfoEl.textContent = `「${keyword}」を含む歌：${matched.length}首（先頭に表示・色付け中）`;
+        let html = escapeHtml(headerBlock);
+        html += `\n<div class="section-label">▼ 「${escapeHtml(keyword)}」を含む歌（${matched.length}首）</div>`;
+        for (const m of matched) {
+          html += `<div class="match-block">${highlightText(m, keyword)}</div>`;
+        }
+        if (others.length > 0) {
+          html += `<div class="section-label">▼ その他の歌（${others.length}首）</div>`;
+          html += escapeHtml(others.join("\n"));
+        }
+        contentEl.innerHTML = html;
+      } else {
+        songHitInfoEl.style.display = "block";
+        songHitInfoEl.textContent = `この詠み人の歌に「${keyword}」は見つかりませんでした（詠み人名で一致）。`;
+        contentEl.innerHTML = highlightText(currentText, keyword);
+      }
     }
 
     async function preloadAllTexts() {
@@ -263,6 +378,12 @@
         return nameMatch || bodyMatch;
       });
 
+      if (keyword) {
+        hitSummaryEl.textContent = `ヒット：${filtered.length}名（全${poets.length}名中）`;
+      } else {
+        hitSummaryEl.textContent = `ヒット：${poets.length}名`;
+      }
+
       listEl.innerHTML = "";
       if (filtered.length === 0) {
         const empty = document.createElement("div");
@@ -297,9 +418,10 @@
         const text = await fetchTextSafe(p.file);
         currentText = text;
         textCache.set(p.file, text.toLowerCase());
-        contentEl.textContent = text;
+        renderPoetContent();
       } catch (err) {
         currentText = "";
+        songHitInfoEl.style.display = "none";
         contentEl.textContent = `テキストを読み込めませんでした（${p.file}）`;
       }
     }
@@ -326,7 +448,10 @@
       URL.revokeObjectURL(url);
     });
 
-    qEl.addEventListener("input", render);
+    qEl.addEventListener("input", () => {
+      render();
+      renderPoetContent();
+    });
 
     async function init() {
       try {
