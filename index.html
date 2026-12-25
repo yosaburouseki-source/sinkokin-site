@@ -52,22 +52,16 @@
   </div>
   <script>
     let poets = [], currentText = "";
-    const textCache = new Map(); // ファイルパス -> 本文テキスト（小文字）
+    const textCache = new Map();
 
-// 全詠み人のテキストを裏側で読み込んで検索可能にする
 async function preloadAllTexts() {
   await Promise.all(poets.map(async (p) => {
     if (textCache.has(p.file)) return;
     try {
       const res = await fetch(encodeURI(p.file));
-      if (res.ok) {
-        textCache.set(p.file, (await res.text()).toLowerCase());
-      }
-    } catch (e) {
-      // 読み込み失敗時は名前検索のみで継続
-    }
+      if (res.ok) textCache.set(p.file, (await res.text()).toLowerCase());
+    } catch (e) {}
   }));
-  // すでに入力中なら再描画
   if (qEl.value.trim()) render();
 }
 
@@ -75,13 +69,8 @@ function render() {
   const k = qEl.value.trim().toLowerCase();
   const filtered = poets.filter(p => {
     if (!k) return true;
-    const inName = p.name.toLowerCase().includes(k);
-    const body = textCache.get(p.file) || "";
-    const inBody = body.includes(k);
-    return inName || inBody;
+    return p.name.toLowerCase().includes(k) || (textCache.get(p.file) || "").includes(k);
   });
-
-  // ここから下は、元の「filtered を一覧表示する処理」をそのまま使います
   listEl.innerHTML = "";
   for (const p of filtered) {
     const div = document.createElement("div");
